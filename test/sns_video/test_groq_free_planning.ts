@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createMulmoScriptFromText } from "../../src/tools/create_mulmo_script_from_url.js";
 import { getScriptFromPromptTemplate, readTemplatePrompt } from "../../src/utils/file.js";
 import { mulmoScriptSchema } from "../../src/types/schema.js";
-import { validateSnsShortPlan } from "../../src/sns-video/planning/validate_sns_short.js";
+import { generateValidatedSnsShortPlan, validateSnsShortPlan } from "../../src/sns-video/planning/validate_sns_short.js";
 import { assertGroqFreePlanConfigured, GROQ_FREE_PLANNING_MODEL } from "../../src/sns-video/safety/free_planning.js";
 
 test("the SNS variable-cut prompt template reuses MulmoCast's existing prompt template and schema", () => {
@@ -103,4 +103,43 @@ test("Groq Free Plan and API key must both be explicitly provided, without using
   assert.throws(() => assertGroqFreePlanConfigured({ GROQ_API_KEY: "dummy" }), /CONFIRMED/);
   assert.throws(() => assertGroqFreePlanConfigured({ SNS_VIDEO_GROQ_FREE_PLAN_CONFIRMED: "1" }), /API key/);
   assert.doesNotThrow(() => assertGroqFreePlanConfigured({ GROQ_API_KEY: "dummy", SNS_VIDEO_GROQ_FREE_PLAN_CONFIRMED: "1" }));
+});
+
+test("only invalid cut durations trigger one corrective planning retry", async () => {
+  const template = getScriptFromPromptTemplate("sns_video_short");
+  assert.ok(template);
+  const valid = mulmoScriptSchema.parse({
+    ...template,
+    beats: template.beats.map((beat) => ({ ...beat, imagePrompt: "Concert stage", moviePrompt: "Pan" })),
+  });
+  const bad = { ...valid, beats: [{ ...valid.beats[0], duration: 20 }, ...valid.beats.slice(1)] };
+  const prompts: string[] = [];
+  const result = await generateValidatedSnsShortPlan("元の依頼", async (prompt) => {
+    prompts.push(prompt);
+    return prompts.length === 1 ? bad : valid;
+  });
+  assert.equal(result, valid);
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[1], /元の依頼/);
+  assert.match(prompts[1], /duration must be 1-15 seconds/);
+
+  let calls = 0;
+  await assert.rejects(
+    generateValidatedSnsShortPlan("brief", async () => {
+      calls++;
+      return bad;
+    }),
+    /duration must be 1-15 seconds/,
+  );
+  assert.equal(calls, 2);
+  calls = 0;
+  const unsafe = mulmoScriptSchema.parse({ ...valid, movieParams: { provider: "replicate" } });
+  await assert.rejects(
+    generateValidatedSnsShortPlan("brief", async () => {
+      calls++;
+      return unsafe;
+    }),
+    /movie generator/,
+  );
+  assert.equal(calls, 1);
 });

@@ -4,6 +4,8 @@
  */
 import type { MulmoScript } from "../../types/index.js";
 
+export class SnsPlanDurationError extends Error {}
+
 export const validateSnsShortPlan = (script: MulmoScript): MulmoScript => {
   if (script.lang !== "ja" || script.canvasSize.width !== 720 || script.canvasSize.height !== 1280) {
     throw new Error("SNS plan must be Japanese with a 720x1280 portrait canvas");
@@ -24,7 +26,7 @@ export const validateSnsShortPlan = (script: MulmoScript): MulmoScript => {
   for (const [index, beat] of script.beats.entries()) {
     const label = `Beat ${index + 1}`;
     if (!Number.isFinite(beat.duration) || (beat.duration ?? 0) < 1 || (beat.duration ?? 0) > 15) {
-      throw new Error(`${label}: duration must be 1-15 seconds`);
+      throw new SnsPlanDurationError(`${label}: duration must be 1-15 seconds (received: ${beat.duration ?? "missing"})`);
     }
     totalSeconds += beat.duration ?? 0;
     if ((beat.text?.length ?? 0) > 90) throw new Error(`${label}: narration text must be at most 90 characters`);
@@ -36,6 +38,24 @@ export const validateSnsShortPlan = (script: MulmoScript): MulmoScript => {
       throw new Error(`${label}: live media, media generation overrides and other extras are not allowed in the plan`);
     }
   }
-  if (totalSeconds > 60) throw new Error("SNS Free preview total duration must not exceed 60 seconds");
+  if (totalSeconds > 60) throw new SnsPlanDurationError(`SNS Free preview total duration must not exceed 60 seconds (received: ${totalSeconds})`);
   return script;
+};
+
+// Retry only a bad duration, with the same already-approved free LLM.
+// Do not retry authentication, transport or unsafe provider errors.
+export const generateValidatedSnsShortPlan = async (
+  brief: string,
+  generate: (brief: string) => Promise<MulmoScript>,
+  onRetry?: (reason: string) => void,
+): Promise<MulmoScript> => {
+  try {
+    return validateSnsShortPlan(await generate(brief));
+  } catch (error) {
+    if (!(error instanceof SnsPlanDurationError)) throw error;
+    onRetry?.(error.message);
+    const correction =
+      "前回は秒数の制約違反がありました。各beatのdurationは必須の数値（例: 3）で1〜15秒、合計60秒以内。ナレーションの長さも秒数に合わせ、元の依頼を満たすMulmoScript全体を再生成してください。";
+    return validateSnsShortPlan(await generate(brief + "\n\n" + correction + "\n" + error.message));
+  }
 };
