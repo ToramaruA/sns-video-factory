@@ -1,5 +1,5 @@
 ---
-generated_at: 2026-11-16T15:54:42.165Z
+generated_at: 2026-12-17T06:34:35.201Z
 ---
 
 # translate
