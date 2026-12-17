@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { silent60secPath, getScriptFromPromptTemplate } from "../../src/utils/file.js";
+import { imagePrompt } from "../../src/utils/prompt.js";
 import { MulmoScriptMethods } from "../../src/methods/mulmo_script.js";
 import { makeSnsStillPreview } from "../../src/sns-video/planning/still_preview.js";
 
@@ -123,4 +124,17 @@ test("local BGM is opt-in and custom caption text cannot inject HTML", () => {
   assert.equal(preview.audioParams.bgmVolume, 0.18);
   assert.equal(preview.movieParams.transition?.type, "slidein_left");
   assert.throws(() => makeSnsStillPreview(plan, { ...freeEnv, SNS_VIDEO_BGM_PATH: "https://example.com/song.mp3" }), /local audio file/);
+});
+
+test("native common image style is preserved and preflight checks the complete prompt", () => {
+  const plan = getPlan();
+  plan.imageParams.style = "Cinematic warm light, recurring musicians wear black";
+  const preview = makeSnsStillPreview(plan, freeEnv);
+  assert.equal(preview.imageParams.style, plan.imageParams.style);
+  assert.deepEqual(
+    preview.beats.map((beat) => imagePrompt(beat, preview.imageParams.style)),
+    plan.beats.map((beat) => imagePrompt(beat, plan.imageParams.style)),
+  );
+  plan.imageParams.style = "x".repeat(2048);
+  assert.throws(() => makeSnsStillPreview(plan, freeEnv), /2048/);
 });

@@ -5,6 +5,7 @@
 import type { MulmoScript } from "../../types/index.js";
 
 export class SnsPlanDurationError extends Error {}
+export class SnsPlanVisualError extends Error {}
 
 export const validateSnsShortPlan = (script: MulmoScript): MulmoScript => {
   if (script.lang !== "ja" || script.canvasSize.width !== 720 || script.canvasSize.height !== 1280) {
@@ -42,7 +43,30 @@ export const validateSnsShortPlan = (script: MulmoScript): MulmoScript => {
   return script;
 };
 
-// Retry only a bad duration, with the same already-approved free LLM.
+// Automatic SNS storyboards must each advance the visuals. Keep the separate
+// shape validator usable for manually authored scripts with intentional repeats.
+const validateGeneratedPlan = (script: MulmoScript): MulmoScript => {
+  validateSnsShortPlan(script);
+  const seen = new Map<string, number>();
+  for (const [index, beat] of script.beats.entries()) {
+    // Ignore superficial case, whitespace, and punctuation changes.
+    const normalized = (beat.imagePrompt ?? "")
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/[\p{P}\s]+/gu, " ")
+      .trim();
+    const previous = seen.get(normalized);
+    if (previous !== undefined) {
+      throw new SnsPlanVisualError(
+        `Beat ${index + 1}: duplicate image prompt from beat ${previous + 1}; each still image must show a distinct scene, action or composition`,
+      );
+    }
+    seen.set(normalized, index);
+  }
+  return script;
+};
+
+// One corrective retry for a duration or repeated-image planning error.
 // Do not retry authentication, transport or unsafe provider errors.
 export const generateValidatedSnsShortPlan = async (
   brief: string,
@@ -50,12 +74,12 @@ export const generateValidatedSnsShortPlan = async (
   onRetry?: (reason: string) => void,
 ): Promise<MulmoScript> => {
   try {
-    return validateSnsShortPlan(await generate(brief));
+    return validateGeneratedPlan(await generate(brief));
   } catch (error) {
-    if (!(error instanceof SnsPlanDurationError)) throw error;
+    if (!(error instanceof SnsPlanDurationError || error instanceof SnsPlanVisualError)) throw error;
     onRetry?.(error.message);
     const correction =
-      "前回は秒数の制約違反がありました。各beatのdurationは必須の数値（例: 3）で1〜15秒、合計60秒以内。ナレーションの長さも秒数に合わせ、元の依頼を満たすMulmoScript全体を再生成してください。";
-    return validateSnsShortPlan(await generate(brief + "\n\n" + correction + "\n" + error.message));
+      "前回の企画には構成上の問題がありました。各beatのdurationは必須の数値（例: 3）で1〜15秒、合計60秒以内。ナレーションの長さも秒数に合わせてください。共通の画風・被写体の外観はimageParams.styleで統一し、各imagePromptには異なる瞬間・動作・構図を具体的に記述してください。moviePromptだけを変えた同一画像は不可。元の依頼を満たすMulmoScript全体を再生成してください。";
+    return validateGeneratedPlan(await generate(brief + "\n\n" + correction + "\n" + error.message));
   }
 };

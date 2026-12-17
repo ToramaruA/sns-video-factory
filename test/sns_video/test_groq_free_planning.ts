@@ -13,6 +13,8 @@ test("the SNS variable-cut prompt template reuses MulmoCast's existing prompt te
   const template = getScriptFromPromptTemplate("sns_video_short");
   assert.ok(template);
   assert.match(readTemplatePrompt("sns_video_short"), /cloudflare_free/);
+  assert.match(readTemplatePrompt("sns_video_short"), /imageParams.style/);
+  assert.match(readTemplatePrompt("sns_video_short"), /moviePromptだけを変更しても静止画は変わらない/);
   assert.equal(template.beats.length, 3);
   assert.equal(template.canvasSize.width, 720);
   assert.equal(template.movieParams.provider, "mock");
@@ -105,12 +107,12 @@ test("Groq Free Plan and API key must both be explicitly provided, without using
   assert.doesNotThrow(() => assertGroqFreePlanConfigured({ GROQ_API_KEY: "dummy", SNS_VIDEO_GROQ_FREE_PLAN_CONFIRMED: "1" }));
 });
 
-test("only invalid cut durations trigger one corrective planning retry", async () => {
+test("invalid cut durations trigger one corrective planning retry", async () => {
   const template = getScriptFromPromptTemplate("sns_video_short");
   assert.ok(template);
   const valid = mulmoScriptSchema.parse({
     ...template,
-    beats: template.beats.map((beat) => ({ ...beat, imagePrompt: "Concert stage", moviePrompt: "Pan" })),
+    beats: template.beats.map((beat, index) => ({ ...beat, imagePrompt: `Concert stage shot ${index + 1}`, moviePrompt: "Pan" })),
   });
   const bad = { ...valid, beats: [{ ...valid.beats[0], duration: 20 }, ...valid.beats.slice(1)] };
   const prompts: string[] = [];
@@ -142,4 +144,41 @@ test("only invalid cut durations trigger one corrective planning retry", async (
     /movie generator/,
   );
   assert.equal(calls, 1);
+});
+
+test("duplicate still prompts trigger one corrective retry, even with different movie prompts", async () => {
+  const template = getScriptFromPromptTemplate("sns_video_short");
+  assert.ok(template);
+  const scenes = ["Wide shot of the concert hall and audience", "Close up of the violinist's fingers playing", "Musicians bow to the audience from the stage"];
+  const valid = mulmoScriptSchema.parse({
+    ...template,
+    imageParams: { ...template.imageParams, style: "Warm cinematic light, consistent concert hall" },
+    beats: template.beats.map((beat, index) => ({ ...beat, imagePrompt: scenes[index], moviePrompt: `Camera move ${index + 1}` })),
+  });
+  const duplicate = {
+    ...valid,
+    beats: [valid.beats[0], valid.beats[1], { ...valid.beats[2], imagePrompt: "  WIDE SHOT of the concert hall and audience!  " }],
+  };
+  const prompts: string[] = [];
+  const result = await generateValidatedSnsShortPlan("室内楽のコンサート", async (prompt) => {
+    prompts.push(prompt);
+    return prompts.length === 1 ? duplicate : valid;
+  });
+  assert.equal(result, valid);
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[1], /duplicate image prompt from beat 1/);
+  let calls = 0;
+  await assert.rejects(
+    generateValidatedSnsShortPlan("brief", async () => {
+      calls++;
+      return duplicate;
+    }),
+    /duplicate image prompt/,
+  );
+  assert.equal(calls, 2);
+  // A user-authored plan may intentionally reuse a still.
+  assert.doesNotThrow(() => validateSnsShortPlan(duplicate));
+  // A one-beat video is also valid.
+  const single = { ...valid, beats: [valid.beats[0]] };
+  assert.equal(await generateValidatedSnsShortPlan("one shot", async () => single), single);
 });

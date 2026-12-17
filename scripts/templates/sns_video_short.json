@@ -10,7 +10,8 @@
   },
   "imageParams": {
     "provider": "cloudflare_free",
-    "model": "@cf/black-forest-labs/flux-1-schnell"
+    "model": "@cf/black-forest-labs/flux-1-schnell",
+    "style": ""
   },
   "movieParams": {
     "provider": "mock",

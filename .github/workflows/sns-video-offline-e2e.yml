@@ -7,7 +7,11 @@ on:
       - '.github/workflows/sns-video-offline-e2e.yml'
       - 'experiments/04-offline-e2e/**'
       - 'src/sns-video/safety/**'
-      - 'src/sns-video/planning/still_preview.ts'
+      - 'src/sns-video/planning/**'
+      - 'assets/templates/sns_video_short.json'
+      - 'scripts/templates/sns_video_short.json'
+      - 'test/sns_video/test_groq_free_planning.ts'
+      - 'test/sns_video/test_still_preview.ts'
       - 'src/actions/captions.ts'
       - 'src/agents/image_cloudflare_flux_agent.ts'
       - 'src/agents/index.ts'
@@ -24,7 +28,11 @@ on:
       - '.github/workflows/sns-video-offline-e2e.yml'
       - 'experiments/04-offline-e2e/**'
       - 'src/sns-video/safety/**'
-      - 'src/sns-video/planning/still_preview.ts'
+      - 'src/sns-video/planning/**'
+      - 'assets/templates/sns_video_short.json'
+      - 'scripts/templates/sns_video_short.json'
+      - 'test/sns_video/test_groq_free_planning.ts'
+      - 'test/sns_video/test_still_preview.ts'
       - 'src/actions/captions.ts'
       - 'src/agents/image_cloudflare_flux_agent.ts'
       - 'src/agents/index.ts'
@@ -69,7 +77,7 @@ jobs:
       - name: Build MulmoCast
         run: yarn build
       - name: Test SNS fail-closed provider policy (offline, no secrets)
-        run: ./node_modules/.bin/tsx --test test/sns_video/test_no_paid_api.ts test/sns_video/test_cloudflare_flux_free.ts test/sns_video/test_still_preview.ts
+        run: ./node_modules/.bin/tsx --test test/sns_video/test_no_paid_api.ts test/sns_video/test_cloudflare_flux_free.ts test/sns_video/test_still_preview.ts test/sns_video/test_groq_free_planning.ts
       - name: Generate script and render via the existing MulmoCast CLI (NO AI API)
         run: bash experiments/04-offline-e2e/run.sh
       - name: Upload MP4 and script for inspection
