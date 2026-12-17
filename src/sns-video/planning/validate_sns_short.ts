@@ -42,7 +42,6 @@ export const validateSnsShortPlan = (script: MulmoScript): MulmoScript => {
   return script;
 };
 
-
 // Retry only a bad duration, with the same already-approved free LLM.
 // Do not retry authentication, transport or unsafe provider errors.
 export const generateValidatedSnsShortPlan = async (
@@ -55,7 +54,8 @@ export const generateValidatedSnsShortPlan = async (
   } catch (error) {
     if (!(error instanceof SnsPlanDurationError)) throw error;
     onRetry?.(error.message);
-    const correction = "前回は秒数の制約違反がありました。各beatのdurationは必須の数値（例: 3）で1〜15秒、合計60秒以内。ナレーションの長さも秒数に合わせ、元の依頼を満たすMulmoScript全体を再生成してください。";
+    const correction =
+      "前回は秒数の制約違反がありました。各beatのdurationは必須の数値（例: 3）で1〜15秒、合計60秒以内。ナレーションの長さも秒数に合わせ、元の依頼を満たすMulmoScript全体を再生成してください。";
     return validateSnsShortPlan(await generate(brief + "\n\n" + correction + "\n" + error.message));
   }
 };
