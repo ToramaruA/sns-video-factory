@@ -2,7 +2,6 @@
 import importlib.util
 import io
 from pathlib import Path
-import shutil
 import tempfile
 import unittest
 import wave
@@ -53,10 +52,7 @@ class LocalNemoTests(unittest.TestCase):
             def duration_of(path):
                 with wave.open(str(path), "rb") as audio:
                     return audio.getnframes() / audio.getframerate()
-            def pad_file(raw, target, duration):
-                shutil.copyfile(raw, target)
-                self.assertGreaterEqual(duration, 0.75)
-            result = module.add_narration(plan, preview, synthesize, duration_of, pad_file, Path(temp))
+            result = module.add_narration(plan, preview, synthesize, duration_of, Path(temp))
             self.assertEqual(len(synthesized), 2)
             self.assertEqual(len(result["beats"]), 3)
             self.assertTrue(result["audioParams"]["suppressSpeech"])
@@ -65,6 +61,7 @@ class LocalNemoTests(unittest.TestCase):
             self.assertEqual(result["beats"][0]["audio"]["source"]["path"], "./narration/shot_01.wav")
             self.assertTrue((Path(temp) / "narration/shot_01.wav").exists())
             self.assertEqual([b["duration"] for b in result["beats"]], [2, 3, 4])
+            self.assertAlmostEqual(duration_of(Path(temp) / "narration/shot_01.wav"), 0.75)
             self.assertIn("VOICEVOX Nemo", (Path(temp) / "VOICE_ATTRIBUTION.txt").read_text())
 
     def test_rejects_invalid_plan_before_synthesizing(self):
@@ -74,19 +71,19 @@ class LocalNemoTests(unittest.TestCase):
             def fail(_):
                 self.fail("must not synthesize when preview is unsafe")
             with self.assertRaisesRegex(ValueError, "movie generator"):
-                module.add_narration(plan, preview, fail, fail, fail, Path(temp))
+                module.add_narration(plan, preview, fail, fail, Path(temp))
 
     def test_rejects_oversized_voice_and_missing_text(self):
         plan, preview = fixture()
         with tempfile.TemporaryDirectory() as temp:
             with self.assertRaisesRegex(ValueError, "over 15s"):
-                module.add_narration(plan, preview, lambda t: wav_bytes(), lambda p: 18.0, lambda *args: None, Path(temp))
+                module.add_narration(plan, preview, lambda t: wav_bytes(), lambda p: 18.0, Path(temp))
         plan, preview = fixture()
         for beat in plan["beats"]:
             beat["text"] = ""
         with tempfile.TemporaryDirectory() as temp:
             with self.assertRaisesRegex(ValueError, "no narration text"):
-                module.add_narration(plan, preview, lambda t: wav_bytes(), lambda p: 0.75, lambda *args: None, Path(temp))
+                module.add_narration(plan, preview, lambda t: wav_bytes(), lambda p: 0.75, Path(temp))
 
 
 if __name__ == "__main__":

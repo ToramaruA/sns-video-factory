@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getScriptFromPromptTemplate } from "../../src/utils/file.js";
+import { silent60secPath, getScriptFromPromptTemplate } from "../../src/utils/file.js";
 import { MulmoScriptMethods } from "../../src/methods/mulmo_script.js";
 import { makeSnsStillPreview } from "../../src/sns-video/planning/still_preview.js";
 
@@ -42,7 +42,10 @@ test("real Groq-format plan can produce a free-only, three-image, six-second Mul
   assert.deepEqual(preview.movieParams.fillOption, { style: "aspectFill" });
   assert.equal(preview.audioParams.suppressSpeech, true);
   assert.ok(preview.beats.every((beat) => !beat.moviePrompt && !beat.soundEffectPrompt && !beat.audio));
-  assert.equal(preview.audioParams.bgm, undefined);
+  assert.deepEqual(preview.audioParams.bgm, { kind: "path", path: silent60secPath() });
+  assert.equal(preview.audioParams.bgmVolume, 0);
+  assert.equal(preview.captionParams?.lang, "ja");
+  assert.deepEqual(preview.movieParams.transition, { type: "fade", duration: 0.18 });
   assert.equal(JSON.stringify(original), originalJson);
   assert.equal(original.beats[0].moviePrompt, "Slow camera movement during scene 1");
 });
@@ -72,11 +75,11 @@ test("variable number and durations of cuts carry through to original MulmoCast 
   }
 });
 
-test("optional planned narration is not automatically sent to paid TTS by the still-only movie path", () => {
+test("planned narration is retained as a local caption without triggering paid TTS", () => {
   const plan = getPlan();
   plan.beats[0].text = "ようこそ、音楽の夜へ。";
   const preview = makeSnsStillPreview(plan, freeEnv);
-  assert.equal(preview.beats[0].text, "");
+  assert.equal(preview.beats[0].text, "ようこそ、音楽の夜へ。");
   assert.equal(plan.beats[0].text, "ようこそ、音楽の夜へ。");
   assert.equal(preview.audioParams.suppressSpeech, true);
   assert.equal(preview.beats[0].audio, undefined);
@@ -109,4 +112,15 @@ test("unused paid-provider defaults in the AI plan are NOT copied to the render 
   // execute because every beat is silent, has no effects and the guard runs.
   assert.equal(preview.audioParams.suppressSpeech, true);
   assert.ok(preview.beats.every((beat) => !beat.soundEffectPrompt && !beat.moviePrompt));
+});
+
+test("local BGM is opt-in and custom caption text cannot inject HTML", () => {
+  const plan = getPlan();
+  plan.beats[0].text = "A < B & C";
+  plan.movieParams.transition = { type: "slidein_left", duration: 0.2 };
+  const preview = makeSnsStillPreview(plan, { ...freeEnv, SNS_VIDEO_BGM_PATH: silent60secPath() });
+  assert.equal(preview.beats[0].text, "A &lt; B &amp; C");
+  assert.equal(preview.audioParams.bgmVolume, 0.18);
+  assert.equal(preview.movieParams.transition?.type, "slidein_left");
+  assert.throws(() => makeSnsStillPreview(plan, { ...freeEnv, SNS_VIDEO_BGM_PATH: "https://example.com/song.mp3" }), /local audio file/);
 });

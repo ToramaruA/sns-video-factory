@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { createBrowserServer } from "./sns-video-browser.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const videoPath = join(root, "output/three-cut-preview_ja.mp4");
+const videoPath = join(root, "output/three-cut-preview_ja__ja.mp4");
 const previewPath = join(root, "experiments/07-groq-flux-three-cut/generated/three-cut-preview.json");
 
 function freePlansConfirmed(env) {

@@ -28,7 +28,8 @@ ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'color=c=0xb52c3d:s=720x1280'
 # mediaMockAgent image-generation path. No new movie/FFmpeg implementation.
 node lib/cli/bin.js movie "$HERE/generated/offline-sns.json" --sns-free-only
 
-VIDEO="$ROOT/output/offline-sns_ja.mp4"
+VIDEO="$ROOT/output/offline-sns_ja__ja.mp4"
 python3 "$ROOT/experiments/01-merge-smoke/verify_video.py" "$VIDEO"
 test -s "$ROOT/output/images/offline-sns/mock_image_generation.png"
+test -s "$ROOT/output/images/offline-sns/0_caption_0.png"
 echo "PASS: GraphAI -> MulmoScript -> mock image Agent -> original MulmoCast -> 9:16 MP4"

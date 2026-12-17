@@ -66,7 +66,7 @@ jobs:
       - name: Install original MulmoCast and FFmpeg
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          sudo apt-get install -y ffmpeg fonts-noto-cjk
           npm install -g yarn@1.22.22
           yarn install --frozen-lockfile
           yarn build
