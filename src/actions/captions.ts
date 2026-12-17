@@ -100,6 +100,8 @@ const generateBeatCaptions = async (beat: MulmoBeat, context: MulmoStudioContext
   }
   const text = localizedText(beat, context.multiLingual?.[index], mergedCaptionParams.lang, context.studio.script.lang);
 
+  if (!text.trim()) return [];
+
   // Get beat timing info
   const studioBeat = context.studio.beats[index];
   const beatStartAt = studioBeat.startAt ?? 0;

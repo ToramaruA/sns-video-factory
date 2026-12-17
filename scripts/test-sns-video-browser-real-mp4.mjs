@@ -44,7 +44,7 @@ async function runOriginalOfflinePipeline(setStep) {
     proc.once("close", (code) => code === 0 ? done() : fail(new Error("Original MulmoCast offline pipeline failed: " + tail)));
   });
   return {
-    video: join(root, "output/offline-sns_ja.mp4"),
+    video: join(root, "output/offline-sns_ja__ja.mp4"),
     plan: join(root, "experiments/04-offline-e2e/generated/offline-sns.json"),
   };
 }
@@ -88,13 +88,13 @@ test("private browser submits a job to real MulmoCast and downloads an actual 9:
     assert.match(response.headers.get("content-type"), /video\/mp4/);
     const received = Buffer.from(await response.arrayBuffer());
     assert.ok(received.length > 1000, "the MP4 should not be a mock placeholder");
-    const original = await readFile(join(root, "output/offline-sns_ja.mp4"));
+    const original = await readFile(join(root, "output/offline-sns_ja__ja.mp4"));
     assert.equal(createHash("sha256").update(received).digest("hex"), createHash("sha256").update(original).digest("hex"));
     assert.equal(received.subarray(4, 8).toString(), "ftyp", "downloaded file must have MP4 header");
     const plan = await fetch(url + "/api/jobs/" + id + "/script", { headers });
     assert.equal(plan.status, 200);
     assert.equal(JSON.parse(await plan.text()).beats.length, 3);
-    assert.ok((await stat(join(root, "output/offline-sns_ja.mp4"))).size > 1000);
+    assert.ok((await stat(join(root, "output/offline-sns_ja__ja.mp4"))).size > 1000);
   } finally {
     await new Promise((end) => server.close(end));
   }

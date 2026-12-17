@@ -9,6 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createMulmoScriptFromText } from "../../src/tools/create_mulmo_script_from_url.js";
 import { mulmoScriptSchema } from "../../src/types/schema.js";
+import { silent60secPath } from "../../src/utils/file.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const generated = join(here, "generated");
@@ -20,7 +21,8 @@ const cannedScript = {
   lang: "ja",
   canvasSize: { width: 720, height: 1280 },
   imageParams: { provider: "mock", model: "mock-model" },
-  movieParams: { provider: "mock", model: "mock-model" },
+  movieParams: { provider: "mock", model: "mock-model", transition: { type: "fade", duration: 0.18 } },
+  captionParams: { lang: "ja", captionSplit: "estimate", textSplit: { type: "delimiters" }, bottomOffset: 14 },
   speechParams: { speakers: { Presenter: { provider: "mock", voiceId: "shimmer" } } },
   audioParams: {
     suppressSpeech: true,
@@ -28,13 +30,14 @@ const cannedScript = {
     padding: 0,
     closingPadding: 0,
     outroPadding: 0,
+    bgm: { kind: "path", path: silent60secPath() },
     bgmVolume: 0,
     audioVolume: 0,
   },
   beats: [
     {
       id: "blue_stage",
-      text: "",
+      text: "音楽の夕べへ。",
       duration: 2,
       image: { type: "image", source: { kind: "path", path: "./assets/blue.png" } },
     },
@@ -46,7 +49,7 @@ const cannedScript = {
     },
     {
       id: "red_stage",
-      text: "",
+      text: "ぜひお越しください。",
       duration: 2,
       image: { type: "image", source: { kind: "path", path: "./assets/red.png" } },
     },
@@ -93,7 +96,8 @@ for (const beat of script.beats) {
   assert.equal(beat.imageParams?.provider === undefined || beat.imageParams?.provider === "mock", true);
   if (beat.image?.type === "image") assert.equal(beat.image.source.kind, "path");
 }
-assert.equal(script.audioParams.bgm, undefined);
+assert.equal(script.audioParams.bgm?.kind, "path");
+assert.equal(script.captionParams?.lang, "ja");
 
 const stableScriptPath = resolve(generated, "offline-sns.json");
 writeFileSync(stableScriptPath, JSON.stringify(script, null, 2) + "\n");

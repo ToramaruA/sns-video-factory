@@ -78,7 +78,7 @@ jobs:
       - name: Prepare existing MulmoCast and FFmpeg
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          sudo apt-get install -y ffmpeg fonts-noto-cjk
           npm install -g yarn@1.22.22
           yarn install --frozen-lockfile
           yarn build
@@ -110,8 +110,8 @@ jobs:
       - name: Original MulmoCast generates all stills and renders portrait MP4
         if: inputs.verify_browser_api != true
         run: |
-          node lib/cli/bin.js movie experiments/07-groq-flux-three-cut/generated/three-cut-preview.json --sns-free-only
-          video=output/three-cut-preview_ja.mp4
+          node lib/cli/bin.js movie experiments/07-groq-flux-three-cut/generated/three-cut-preview.json --sns-free-only --strict-network
+          video=output/three-cut-preview_ja__ja.mp4
           test -s "$video"
           dimensions="$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 "$video")"
           test "$dimensions" = "720x1280"
@@ -127,7 +127,7 @@ jobs:
           path: |
             experiments/06-groq-planning/generated/sns-video-plan.json
             experiments/07-groq-flux-three-cut/generated/three-cut-preview.json
-            output/three-cut-preview_ja.mp4
+            output/three-cut-preview_ja__ja.mp4
             experiments/07-groq-flux-three-cut/generated/VOICE_ATTRIBUTION.txt
             output/images/three-cut-preview/**
           if-no-files-found: error

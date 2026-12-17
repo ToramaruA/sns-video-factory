@@ -7,6 +7,8 @@ on:
       - '.github/workflows/sns-video-offline-e2e.yml'
       - 'experiments/04-offline-e2e/**'
       - 'src/sns-video/safety/**'
+      - 'src/sns-video/planning/still_preview.ts'
+      - 'src/actions/captions.ts'
       - 'src/agents/image_cloudflare_flux_agent.ts'
       - 'src/agents/index.ts'
       - 'src/actions/images.ts'
@@ -22,6 +24,8 @@ on:
       - '.github/workflows/sns-video-offline-e2e.yml'
       - 'experiments/04-offline-e2e/**'
       - 'src/sns-video/safety/**'
+      - 'src/sns-video/planning/still_preview.ts'
+      - 'src/actions/captions.ts'
       - 'src/agents/image_cloudflare_flux_agent.ts'
       - 'src/agents/index.ts'
       - 'src/actions/images.ts'
@@ -59,13 +63,13 @@ jobs:
       - name: Install offline rendering dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg python3
+          sudo apt-get install -y ffmpeg python3 fonts-noto-cjk
           npm install -g yarn@1.22.22
           yarn install --frozen-lockfile
       - name: Build MulmoCast
         run: yarn build
       - name: Test SNS fail-closed provider policy (offline, no secrets)
-        run: ./node_modules/.bin/tsx --test test/sns_video/test_no_paid_api.ts test/sns_video/test_cloudflare_flux_free.ts
+        run: ./node_modules/.bin/tsx --test test/sns_video/test_no_paid_api.ts test/sns_video/test_cloudflare_flux_free.ts test/sns_video/test_still_preview.ts
       - name: Generate script and render via the existing MulmoCast CLI (NO AI API)
         run: bash experiments/04-offline-e2e/run.sh
       - name: Upload MP4 and script for inspection
@@ -74,7 +78,7 @@ jobs:
         with:
           name: offline-graphai-to-mp4
           path: |
-            output/offline-sns_ja.mp4
+            output/offline-sns_ja__ja.mp4
             experiments/04-offline-e2e/generated/offline-sns.json
           retention-days: 3
           if-no-files-found: warn

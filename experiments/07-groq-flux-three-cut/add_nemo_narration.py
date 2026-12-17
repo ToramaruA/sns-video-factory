@@ -6,7 +6,8 @@ provider chooser, external TTS API or audio-mixing implementation here.
 """
 import json
 from pathlib import Path
-import subprocess
+import html
+import os
 import sys
 import urllib.parse
 import urllib.request
@@ -30,7 +31,7 @@ def request(path, body=None):
         return response.read()
 
 
-def add_narration(plan, preview, synthesize, duration_of, pad_file, directory):
+def add_narration(plan, preview, synthesize, duration_of, directory):
     """Add pre-generated local WAVs to a restricted MulmoScript; no network here."""
     if not 1 <= len(plan.get("beats", [])) <= 12:
         raise ValueError("expected 1–12 planned beats")
@@ -66,14 +67,13 @@ def add_narration(plan, preview, synthesize, duration_of, pad_file, directory):
             spoken = duration_of(raw)
             if not 0 < spoken < 30:
                 raise ValueError(f"invalid voice length in beat {i + 1}")
-            # Original MulmoCast times recorded voice by the audio file duration.
-            # Pad only; never cut speech short or modify the voice artificially.
-            intended = round(max(intended, spoken + 0.12), 2)
+            # Give the sentence room to end; the original MulmoCast audio
+            # combiner adds the remaining silence based on beat.duration.
+            intended = round(max(intended, spoken + 0.20), 2)
             if intended > 15:
                 raise ValueError(f"narration over 15s in beat {i + 1}; shorten the text")
-            pad_file(raw, target, intended)
-            raw.unlink()
-            beat["text"] = text
+            raw.replace(target)
+            beat["text"] = html.escape(text, quote=False)
             beat["duration"] = intended
             beat["audio"] = {
                 "type": "audio",
@@ -102,24 +102,24 @@ def run():
     if not styles:
         raise ValueError("VOICEVOX Nemo has no usable speaker styles")
     speaker_id = styles[0]
+    if os.environ.get("SNS_VIDEO_NEMO_SPEAKER_ID"):
+        speaker_id = int(os.environ["SNS_VIDEO_NEMO_SPEAKER_ID"])
+        if speaker_id not in styles:
+            raise ValueError("SNS_VIDEO_NEMO_SPEAKER_ID is not available in the local engine")
+    print(f"VOICEVOX Nemo speaker: {speaker_id}")
 
     def synth(text):
         suffix = urllib.parse.urlencode({"speaker": speaker_id, "text": text})
-        q = request("/audio_query?" + suffix, body=b"")
-        return request("/synthesis?" + urllib.parse.urlencode({"speaker": speaker_id}), body=q)
+        q = json.loads(request("/audio_query?" + suffix, body=b""))
+        q["prePhonemeLength"] = 0.08
+        q["postPhonemeLength"] = 0.18
+        return request("/synthesis?" + urllib.parse.urlencode({"speaker": speaker_id}), body=json.dumps(q).encode("utf8"))
 
     def wav_duration(path):
         with wave.open(str(path), "rb") as audio:
             return audio.getnframes() / audio.getframerate()
 
-    def pad(raw, destination, duration):
-        subprocess.run(
-            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(raw),
-             "-af", "apad", "-t", str(duration), "-ac", "1", "-c:a", "pcm_s16le", str(destination)],
-            check=True,
-        )
-
-    result = add_narration(plan, preview, synth, wav_duration, pad, PREVIEW.parent)
+    result = add_narration(plan, preview, synth, wav_duration, PREVIEW.parent)
     PREVIEW.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
     print(f"PASS: {len(result['beats'])} beats with optional local VOICEVOX Nemo audio; paid TTS disabled")
 

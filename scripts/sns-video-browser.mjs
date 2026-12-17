@@ -19,7 +19,7 @@ const MAX_BYTES = 16 * 1024;
 const MAX_HISTORY = 10;
 const planPath = join(root, "experiments/06-groq-planning/generated/sns-video-plan.json");
 const previewPath = join(root, "experiments/07-groq-flux-three-cut/generated/three-cut-preview.json");
-const moviePath = join(root, "output/three-cut-preview_ja.mp4");
+const moviePath = join(root, "output/three-cut-preview_ja__ja.mp4");
 const jobRoot = join(root, "output/sns-video-browser");
 const pagePath = join(root, "scripts/sns-video-browser.html");
 
@@ -106,7 +106,7 @@ async function runExistingMulmoCast({ brief, voice, outputDir, setStep }) {
     await execute(python, ["experiments/07-groq-flux-three-cut/add_nemo_narration.py"], env, "VOICEVOX Nemo", 10 * 60_000);
   }
   setStep("MulmoCastでMP4生成");
-  await execute(process.execPath, ["lib/cli/bin.js", "movie", "experiments/07-groq-flux-three-cut/generated/three-cut-preview.json", "--sns-free-only"], env, "MulmoCast", 35 * 60_000);
+  await execute(process.execPath, ["lib/cli/bin.js", "movie", "experiments/07-groq-flux-three-cut/generated/three-cut-preview.json", "--sns-free-only", "--strict-network"], env, "MulmoCast", 35 * 60_000);
   await stat(moviePath);
   await mkdir(outputDir, { recursive: true });
   const video = join(outputDir, "video.mp4");
