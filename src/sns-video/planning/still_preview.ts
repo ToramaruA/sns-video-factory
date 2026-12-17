@@ -6,6 +6,7 @@
  */
 import { statSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
+import { imagePrompt } from "../../utils/prompt.js";
 import { silent60secPath } from "../../utils/file.js";
 import { MulmoScriptMethods } from "../../methods/mulmo_script.js";
 import type { MulmoScript } from "../../types/index.js";
@@ -29,8 +30,10 @@ const captionText = (text: string) => text.replaceAll("&", "&amp;").replaceAll("
 
 export const makeSnsStillPreview = (plan: MulmoScript, env: Record<string, string | undefined>): MulmoScript => {
   validateSnsShortPlan(plan);
+  const style = plan.imageParams.style?.trim();
   for (const [index, beat] of plan.beats.entries()) {
-    const prompt = beat.imagePrompt?.trim() ?? "";
+    // Match the actual prompt assembled by the original MulmoCast image agent.
+    const prompt = imagePrompt({ ...beat, imagePrompt: beat.imagePrompt?.trim() }, style).trim();
     if (prompt.length < 1 || prompt.length > 2048) {
       throw new Error(`Beat ${index + 1}: FLUX image prompt must be 1–2048 characters; refuse before any image request`);
     }
@@ -45,7 +48,7 @@ export const makeSnsStillPreview = (plan: MulmoScript, env: Record<string, strin
     title: plan.title,
     lang: "ja",
     canvasSize: { width: 720, height: 1280 },
-    imageParams: { provider: "cloudflare_free", model: CLOUDFLARE_FLUX_MODEL },
+    imageParams: { provider: "cloudflare_free", model: CLOUDFLARE_FLUX_MODEL, style },
     movieParams: {
       provider: "mock",
       model: "mock-model",

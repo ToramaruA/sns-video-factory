@@ -1,11 +1,12 @@
-# Groq Free Plan — SNS 3カット企画生成（2026-11-17）
+# Groq Free Plan — SNS カット企画生成（2026-11-17）
 
 ## 何を実装したか
 
 - **新しいLLMエンジンは作らない。** PR #12の`createMulmoScriptWithGroqFreePlan`から既存MulmoCast/GraphAIの`createMulmoScriptFromText`を使う。
-- SNS専用の**既存MulmoCastテンプレート形式**を`assets/templates/sns_video_short.json`と`scripts/templates/sns_video_short.json`で用意。縦720×1280、3カット、各2秒、画像プロンプトと動画化プロンプトの両方を企画する。
+- SNS専用の**既存MulmoCastテンプレート形式**を`assets/templates/sns_video_short.json`と`scripts/templates/sns_video_short.json`で用意。縦720×1280、可変1〜12カット、各1〜15秒・合計60秒以内、画像プロンプトと動画化プロンプトの両方を企画する。
 - 企画モデルは`groq / openai/gpt-oss-20b`で固定。**画像や動画、ナレーション等の生成は実行しない。**
-- `validateSnsShortPlan`でLLMが余計な有料プロバイダーを指定した場合や3カットの契約に違反した場合は停止。これは**企画の検査**であり、生成された`moviePrompt`を現在の`--sns-free-only`でレンダリングする許可ではない。
+- `validateSnsShortPlan`でLLMが余計な有料プロバイダーを指定した場合やカットの制約に違反した場合は停止。これは**企画の検査**であり、生成された`moviePrompt`を現在の`--sns-free-only`でレンダリングする許可ではない。
+- 本家の `imageParams.style` で共通の画風・登場する被写体の外観を指定し、各 `imagePrompt` は異なる場面・構図を独立して記述する。自動企画では静止画プロンプトの重複（大文字小文字・空白・句読点の差を無視）または尺の違反があればGroqで一度だけ再生成し、再び違反したら画像生成前に停止する。手動の意図的な静止画再利用は共通の構造検査では拒否しない。
 - GitHub Actionsの`SNS Video Factory - Groq Free planning (MANUAL ONLY)`を**明示的に実行した場合だけ**、実際のGroq APIを使う。PR/pushでは必ずオフラインテストだけを使う。
 
 ## 公式情報と無料プランの注意
