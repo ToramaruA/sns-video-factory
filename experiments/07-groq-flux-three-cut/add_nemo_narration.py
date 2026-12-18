@@ -18,6 +18,29 @@ PLAN = ROOT / "experiments/06-groq-planning/generated/sns-video-plan.json"
 PREVIEW = ROOT / "experiments/07-groq-flux-three-cut/generated/three-cut-preview.json"
 HOST = "http://127.0.0.1:50021"
 
+# The measured WAV already includes Nemo's own lead-in and tail. MulmoCast
+# adds only the balance between the WAV and the requested beat duration.
+MIN_EXTRA_PAUSE = 0.10
+MAX_EXTRA_PAUSE = 0.25
+
+
+def narration_duration(planned, spoken):
+    """Keep a natural gap instead of padding a short line to the planned shot."""
+    return round(max(1.0, min(max(planned, spoken + MIN_EXTRA_PAUSE), spoken + MAX_EXTRA_PAUSE)), 2)
+
+
+def tune_nemo_query(query, text):
+    """Use Nemo's own prosody controls; keep its accent phrases and speaker."""
+    excited = text.rstrip().endswith(("!", "！"))
+    question = text.rstrip().endswith(("?", "？"))
+    return {
+        **query,
+        "prePhonemeLength": 0.05,
+        "postPhonemeLength": 0.12,
+        "speedScale": 1.04 if excited else 1.0,
+        "intonationScale": 1.25 if excited or question else 1.15,
+    }
+
 
 def request(path, body=None):
     headers = {"Content-Type": "application/json"} if body is not None else {}
@@ -67,11 +90,13 @@ def add_narration(plan, preview, synthesize, duration_of, directory):
             spoken = duration_of(raw)
             if not 0 < spoken < 30:
                 raise ValueError(f"invalid voice length in beat {i + 1}")
-            # Give the sentence room to end; the original MulmoCast audio
-            # combiner adds the remaining silence based on beat.duration.
-            intended = round(max(intended, spoken + 0.20), 2)
+            # A planned duration is a target, not permission to add seconds of
+            # dead air. Leave mixing, timing and captions to stock MulmoCast.
+            planned = intended
+            intended = narration_duration(planned, spoken)
             if intended > 15:
                 raise ValueError(f"narration over 15s in beat {i + 1}; shorten the text")
+            print(f"Beat {i + 1}: planned {planned:.2f}s, WAV {spoken:.2f}s, render {intended:.2f}s")
             raw.replace(target)
             beat["text"] = html.escape(text, quote=False)
             beat["duration"] = intended
@@ -110,9 +135,7 @@ def run():
 
     def synth(text):
         suffix = urllib.parse.urlencode({"speaker": speaker_id, "text": text})
-        q = json.loads(request("/audio_query?" + suffix, body=b""))
-        q["prePhonemeLength"] = 0.08
-        q["postPhonemeLength"] = 0.18
+        q = tune_nemo_query(json.loads(request("/audio_query?" + suffix, body=b"")), text)
         return request("/synthesis?" + urllib.parse.urlencode({"speaker": speaker_id}), body=json.dumps(q).encode("utf8"))
 
     def wav_duration(path):
