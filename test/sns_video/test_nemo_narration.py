@@ -60,9 +60,32 @@ class LocalNemoTests(unittest.TestCase):
             self.assertEqual(result["beats"][0]["text"], plan["beats"][0]["text"])
             self.assertEqual(result["beats"][0]["audio"]["source"]["path"], "./narration/shot_01.wav")
             self.assertTrue((Path(temp) / "narration/shot_01.wav").exists())
-            self.assertEqual([b["duration"] for b in result["beats"]], [2, 3, 4])
+            self.assertEqual([b["duration"] for b in result["beats"]], [1.0, 3, 1.0])
             self.assertAlmostEqual(duration_of(Path(temp) / "narration/shot_01.wav"), 0.75)
             self.assertIn("VOICEVOX Nemo", (Path(temp) / "VOICE_ATTRIBUTION.txt").read_text())
+
+    def test_narration_caps_padding_without_cutting_off_long_speech(self):
+        self.assertEqual(module.narration_duration(5, 2.0), 2.25)
+        self.assertEqual(module.narration_duration(2.2, 2.0), 2.2)
+        self.assertEqual(module.narration_duration(2, 3.0), 3.1)
+        self.assertEqual(module.narration_duration(2, 0.5), 1.0)
+
+    def test_nemo_prosody_changes_without_overwriting_accent_or_speaker(self):
+        original = {"accent_phrases": [{"moras": []}], "pitchScale": 0, "speaker": 10005, "speedScale": 1, "intonationScale": 1}
+        normal = module.tune_nemo_query(original, "音楽を聴いてください。")
+        hook = module.tune_nemo_query(original, "さあ、いこう！")
+        question = module.tune_nemo_query(original, "知っていますか？")
+        self.assertEqual(normal["speedScale"], 1.0)
+        self.assertGreater(hook["speedScale"], normal["speedScale"])
+        self.assertGreater(hook["intonationScale"], normal["intonationScale"])
+        self.assertEqual(question["intonationScale"], hook["intonationScale"])
+        self.assertEqual(normal["prePhonemeLength"], 0.05)
+        self.assertEqual(normal["postPhonemeLength"], 0.12)
+        for query in (normal, hook, question):
+            self.assertEqual(query["accent_phrases"], original["accent_phrases"])
+            self.assertEqual(query["pitchScale"], original["pitchScale"])
+            self.assertEqual(query["speaker"], original["speaker"])
+        self.assertEqual(original["intonationScale"], 1)
 
     def test_rejects_invalid_plan_before_synthesizing(self):
         plan, preview = fixture()
